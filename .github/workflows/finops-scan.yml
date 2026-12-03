@@ -1,0 +1,43 @@
+name: Multi-Cloud FinOps & Drift Audit
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'   # Runs every Monday at 8:00 AM UTC
+  workflow_dispatch:       # Adds a "Run workflow" button in the GitHub UI
+
+permissions:
+  id-token: write          # Enables passwordless OIDC authentication
+  contents: read
+
+jobs:
+  finops-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to AWS via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Authenticate to Azure via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Multi-Cloud FinOps Scanner
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: python src/main.py
